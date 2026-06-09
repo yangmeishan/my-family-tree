@@ -1,0 +1,166 @@
+[
+  {
+    "id": 1,
+    "name": "朱元璋",
+    "style_name": "洪武",
+    "gender": "male",
+    "birth_date": "1331-01-01",
+    "death_date": "1393-01-01",
+    "father_id": null,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "马皇后",
+      "常氏"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "朱一",
+    "style_name": "兴宗",
+    "gender": "male",
+    "birth_date": "1352-11-01",
+    "death_date": "1342-01-01",
+    "father_id": 1,
+    "mother_id": null,
+    "mother_name": "常氏",
+    "spouses": [
+      "童"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "朱二",
+    "style_name": "哈哈",
+    "gender": "male",
+    "birth_date": "",
+    "death_date": "",
+    "father_id": 1,
+    "mother_id": null,
+    "mother_name": "马皇后",
+    "spouses": [
+      "丁"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "朱一一",
+    "style_name": "啊啊",
+    "gender": "male",
+    "birth_date": "",
+    "death_date": "",
+    "father_id": 2,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "赵"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "朱二二",
+    "style_name": "",
+    "gender": "male",
+    "birth_date": "",
+    "death_date": "",
+    "father_id": 3,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "丁"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "朱一二",
+    "style_name": "",
+    "gender": "male",
+    "birth_date": "",
+    "death_date": "",
+    "father_id": 4,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": []
+  },
+  {
+    "id": 7,
+    "name": "朱二一",
+    "style_name": "",
+    "gender": "male",
+    "birth_date": "",
+    "death_date": "",
+    "father_id": 5,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": []
+  },
+  {
+    "id": 8,
+    "name": "朱一三",
+    "style_name": "嘎嘎",
+    "gender": "male",
+    "birth_date": "1360-01-01",
+    "death_date": "1420-01-01",
+    "father_id": 4,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "罗",
+      "陈"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "朱五",
+    "style_name": "",
+    "gender": "female",
+    "birth_date": "1380-01-01",
+    "death_date": "1460-01-01",
+    "father_id": 8,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "啊啊"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "朱六",
+    "style_name": "",
+    "gender": "female",
+    "birth_date": "1350-01-01",
+    "death_date": "1390-01-01",
+    "father_id": 4,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": []
+  },
+  {
+    "id": 11,
+    "name": "朱七",
+    "style_name": "问天",
+    "gender": "male",
+    "birth_date": "1370-01-01",
+    "death_date": "1430-01-01",
+    "father_id": 4,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "算上"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "朱八",
+    "style_name": "重八",
+    "gender": "male",
+    "birth_date": "1380-01-01",
+    "death_date": "1450-01-01",
+    "father_id": 4,
+    "mother_id": null,
+    "mother_name": "",
+    "spouses": [
+      "王三"
+    ]
+  }
+]

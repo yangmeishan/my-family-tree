@@ -1,0 +1,67 @@
+<!-- static/index.html -->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我们的家族树</title>
+    <!-- 引入一个简单的族谱可视化库，例如 GoJS (免费版) -->
+    <script src="https://unpkg.com/gojs/release/go.js"></script>
+    <style>
+        #myDiagramDiv { width: 100%; height: 800px; border: 1px solid black; }
+    </style>
+</head>
+<body>
+    <h1 style="text-align: center;">欢迎查看我们的家族树</h1>
+    <div id="myDiagramDiv"></div>
+
+    <script>
+        // 初始化 GoJS 图表
+        const $ = go.GraphObject.make;
+        const myDiagram = $(go.Diagram, "myDiagramDiv", {
+            "undoManager.isEnabled": true
+        });
+
+        // 定义节点模板
+        myDiagram.nodeTemplate =
+            $(go.Node, "Auto",
+                $(go.Shape, "RoundedRectangle", { strokeWidth: 0 }, 
+                    new go.Binding("fill", "color")),
+                $(go.TextBlock, { margin: 8 },
+                    new go.Binding("text", "name"))
+            );
+
+        // 定义连线模板
+        myDiagram.linkTemplate =
+            $(go.Link,
+                $(go.Shape),
+                $(go.Shape, { toArrow: "Standard" })
+            );
+
+        // 从 JSON 文件加载数据
+        fetch('data/family_data.json')
+            .then(response => response.json())
+            .then(data => {
+                // 这里需要根据你的数据结构和 GoJS 的要求进行转换
+                // 这只是一个非常简化的示例
+                const modelData = {
+                    nodeDataArray: data.map(member => ({ 
+                        key: member.id, 
+                        name: member.name,
+                        color: "lightblue"
+                    })),
+                    linkDataArray: data
+                        .filter(m => m.father_id !== null)
+                        .map(m => ({ from: m.father_id, to: m.id }))
+                        .concat(
+                            data
+                                .filter(m => m.mother_id !== null)
+                                .map(m => ({ from: m.mother_id, to: m.id }))
+                        )
+                };
+                myDiagram.model = new go.GraphLinksModel(modelData);
+            })
+            .catch(error => console.error('Error loading family data:', error));
+    </script>
+</body>
+</html>
