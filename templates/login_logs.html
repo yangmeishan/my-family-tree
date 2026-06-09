@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block title %}登录日志 - 横山沛郡族谱{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h2 class="h4 mb-0">🔐 登录日志</h2>
+    </div>
+    <div class="card-body">
+        <!-- 筛选表单 -->
+        <form method="get" class="mb-4">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <input type="number" class="form-control" name="user_id" value="{{ user_id or '' }}"
+                           placeholder="按用户ID筛选">
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary">筛选</button>
+                    <a href="{{ url_for('main.login_logs') }}" class="btn btn-secondary ms-2">重置</a>
+                </div>
+            </div>
+        </form>
+
+        <!-- 日志表格 -->
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>用户名</th>
+                        <th>登录时间</th>
+                        <th>登录IP</th>
+                        <th>登录地点</th>
+                        <th>浏览器</th>
+                        <th>登录结果</th>
+                        <th>失败原因</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.id }}</td>
+                        <td>{{ log.username }}</td>
+                        <td>{{ log.login_time.strftime('%Y-%m-%d %H:%M:%S') if log.login_time else '-' }}</td>
+                        <td>{{ log.login_ip or '-' }}</td>
+                        <td>{{ log.login_location or '-' }}</td>
+                        <td>{{ log.user_agent[:50] + '...' if log.user_agent and log.user_agent|length > 50 else (log.user_agent or '-') }}</td>
+                        <td>
+                            {% if log.login_result == 'success' %}
+                            <span class="badge bg-success">成功</span>
+                            {% else %}
+                            <span class="badge bg-danger">失败</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ log.failure_reason or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">暂无登录日志记录</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        {% if pagination.pages > 1 %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="?page={{ pagination.prev_num }}{% if user_id %}&user_id={{ user_id }}{% endif %}">
+                        上一页
+                    </a>
+                </li>
+                {% for page in pagination.iter_pages() %}
+                <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="?page={{ page }}{% if user_id %}&user_id={{ user_id }}{% endif %}">
+                        {{ page }}
+                    </a>
+                </li>
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="?page={{ pagination.next_num }}{% if user_id %}&user_id={{ user_id }}{% endif %}">
+                        下一页
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

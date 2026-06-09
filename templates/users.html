@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>用户管理</h2>
+<a href="{{ url_for('main.add_user') }}" class="btn btn-success mb-3">+ 添加用户</a>
+<table class="table">
+    <thead>
+        <tr>
+            <th>用户名</th>
+            <th>角色</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for user in users %}
+        <tr>
+            <td>{{ user.username }}</td>
+            <td>{{ user.role }}</td>
+            <td>
+                {% if user.username != 'admin' %}
+                <a href="{{ url_for('main.edit_user', id=user.id) }}" class="btn btn-sm btn-outline-primary">编辑</a>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

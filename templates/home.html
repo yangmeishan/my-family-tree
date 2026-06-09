@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container text-center py-5">
+        <h1 class="display-4 fw-bold mb-4">传承家族文化，铭记祖先恩德</h1>
+        <p class="lead mb-5">记录家族历史，传承血脉亲情</p>
+        <a href="{{ url_for('main.family_tree') }}" class="btn btn-primary btn-lg me-3">查看族谱图</a>
+        <a href="{{ url_for('main.members') }}" class="btn btn-outline-light btn-lg">管理成员</a>
+    </div>
+</div>
+
+<div class="container mt-5">
+    <!-- 家族介绍 -->
+    <section class="mb-5">
+        <h2 class="mb-4">家族简介</h2>
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <p class="text-muted" style="white-space: pre-line;">{{ family_intro or '暂无家族简介' }}</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 家乡介绍 -->
+    <section class="mb-5">
+        <h2 class="mb-4">家乡风貌</h2>
+        <div class="row">
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-body">
+                        <h5 class="card-title">🏡 祖居地</h5>
+                        <p class="card-text text-muted" style="white-space: pre-line;">{{ hometown_residence or '暂无祖居地介绍' }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-body">
+                        <h5 class="card-title">🌾 风土人情</h5>
+                        <p class="card-text text-muted" style="white-space: pre-line;">{{ hometown_customs or '暂无风土人情介绍' }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-4">
+                <div class="card h-100 shadow-sm border-0">
+                    <div class="card-body">
+                        <h5 class="card-title">📚 家族文化</h5>
+                        <p class="card-text text-muted" style="white-space: pre-line;">{{ hometown_culture or '暂无家族文化介绍' }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 统计数据 -->
+    <section class="stats-section py-5">
+        <div class="row text-center">
+            <div class="col-md-4 mb-3">
+                <div class="stat-card">
+                    <h3 class="display-4 fw-bold">{{ member_count or 0 }}</h3>
+                    <p class="text-muted">家族成员</p>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="stat-card">
+                    <h3 class="display-4 fw-bold">{{ generation_count or 0 }}</h3>
+                    <p class="text-muted">传承代数</p>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="stat-card">
+                    <h3 class="display-4 fw-bold">{{ years_span or 0 }}</h3>
+                    <p class="text-muted">历史跨度（年）</p>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

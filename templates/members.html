@@ -1,0 +1,1255 @@
+<!-- templates/members.html -->
+{% extends "base.html" %}
+{% block content %}
+{% if action == 'new' %}
+    <h2>添加新成员</h2>
+{% elif edit_member %}
+    <h2>编辑成员</h2>
+{% else %}
+    <h2>家族成员列表</h2>
+    <form method="get" action="{{ url_for('main.search') }}" class="mb-3">
+        <div class="row g-2">
+            <!-- 姓名/字号搜索 -->
+            <div class="col-md-3">
+                <input type="text" name="q" class="form-control" placeholder="搜索姓名或字号..." value="{{ search_query or '' }}">
+            </div>
+            <!-- 性别筛选 -->
+            <div class="col-md-2">
+                <select name="gender" class="form-select">
+                    <option value="">全部性别</option>
+                    <option value="male" {% if search_gender == 'male' %}selected{% endif %}>男 ♂</option>
+                    <option value="female" {% if search_gender == 'female' %}selected{% endif %}>女 ♀</option>
+                </select>
+            </div>
+            <!-- 出生年份区间 -->
+            <div class="col-md-2">
+                <input type="number" name="birth_year_from" class="form-control" placeholder="出生年(起)" value="{{ search_birth_from or '' }}" min="1" max="9999">
+            </div>
+            <div class="col-md-2">
+                <input type="number" name="birth_year_to" class="form-control" placeholder="出生年(止)" value="{{ search_birth_to or '' }}" min="1" max="9999">
+            </div>
+            <!-- 搜索按钮 -->
+            <div class="col-md-3">
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary flex-fill" type="submit">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-search" viewBox="0 0 16 16">
+                            <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
+                        </svg>
+                        搜索
+                    </button>
+                    <a href="{{ url_for('main.members') }}" class="btn btn-outline-secondary">重置</a>
+                </div>
+            </div>
+        </div>
+    </form>
+    
+    <!-- 仅管理员和编辑者可见添加按钮 -->
+    {% if current_user_role in ['admin', 'super_admin', 'editor'] %}
+    <a href="{{ url_for('main.new_member') }}" class="btn btn-primary mb-3">+ 添加新成员</a>
+    {% endif %}
+    
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>性别</th>
+                <th>姓名</th>
+                <th>字号</th>
+                <th>生卒年</th>
+                <th>父母</th>
+                <th>配偶</th>
+                <th>子女</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for member in members %}
+            <tr class="member-row" 
+                data-parents="{% set father = member.father if member.father_id else None %}{% set real_mother = None %}{% if member.mother_id and member.mother_id != member.father_id %}{% set real_mother = member.mother %}{% endif %}{% set father_display = father.name if father else (member.father_name if member.father_name else '未知') %}{% if member.mother_name %}{% set mother_name = member.mother_name %}{% elif real_mother %}{% set mother_name = real_mother.name %}{% elif member.father_id and father and father.spouses %}{% set mother_name = father.spouses[0].spouse_name %}{% else %}{% set mother_name = '未知' %}{% endif %}{% if father_display != '未知' or mother_name != '未知' %}父亲: {{ father_display }} | 母亲: {{ mother_name }}{% else %}无父母信息{% endif %}"
+                data-spouses="{% if member.spouses %}{% for spouse in member.spouses %}{{ spouse.spouse_name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}无配偶{% endif %}"
+                data-children="{% set children = member.children %}{% if children %}{% for child in children %}{{ child.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}无子女{% endif %}">
+                <td>{{ member.id }}</td>
+                <td>
+                    {% if member.gender == 'female' %}
+                        <span class="badge bg-danger">女 ♀</span>
+                    {% else %}
+                        <span class="badge bg-primary">男 ♂</span>
+                    {% endif %}
+                </td>
+                <td><strong>{{ member.name }}</strong></td>
+                <td>{{ member.style_name or '-' }}</td>
+                <td>
+                    {% if member.birth_date %}
+                        {{ member.birth_date.strftime('%Y') }}
+                        {% if member.death_date %}–{{ member.death_date.strftime('%Y') }}{% endif %}
+                    {% else %}-{% endif %}
+                </td>
+                <td>
+                    {% set father = member.father if member.father_id else None %}
+                    {% set real_mother = None %}
+                    {% if member.mother_id and member.mother_id != member.father_id %}
+                        {% set real_mother = member.mother %}
+                    {% endif %}
+                    {% if member.mother_name %}
+                        {% set mother_name = member.mother_name %}
+                    {% elif real_mother %}
+                        {% set mother_name = real_mother.name %}
+                    {% elif member.father_id and father and father.spouses %}
+                        {% set mother_name = father.spouses[0].spouse_name %}
+                    {% else %}
+                        {% set mother_name = '未知' %}
+                    {% endif %}
+                    <div class="small">
+                        {% if father %}
+                            <span class="text-muted">父:</span> {{ father.name }}
+                        {% elif member.father_name %}
+                            <span class="text-muted">父:</span> {{ member.father_name }}
+                        {% endif %}
+                        {% if mother_name and mother_name != '未知' %}
+                            {% if father or member.father_name %}<br>{% endif %}
+                            <span class="text-muted">母:</span> {{ mother_name }}
+                        {% endif %}
+                        {% if not father and not member.father_name and mother_name == '未知' %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    {% if member.spouses %}
+                        {% for spouse in member.spouses %}
+                            <span class="badge bg-info me-1">{{ spouse.spouse_name }}</span>
+                        {% endfor %}
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% set children = member.children %}
+                    {% if children %}
+                        <div class="small">
+                            {% for child in children[:3] %}
+                                {{ child.name }}{% if not loop.last %}, {% endif %}
+                            {% endfor %}
+                            {% if children|length > 3 %}
+                                <span class="text-muted">...等{{ children|length }}人</span>
+                            {% endif %}
+                        </div>
+                    {% else %}
+                        <span class="text-muted">-</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <!-- 仅管理员和编辑者可见编辑按钮 -->
+                    {% if current_user_role in ['admin', 'super_admin', 'editor'] %}
+                    <a href="{{ url_for('main.edit_member', id=member.id) }}" class="btn btn-sm btn-outline-primary">编辑</a>
+                    {% else %}
+                    <button class="btn btn-sm btn-outline-secondary" disabled>查看</button>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <!-- 悬停提示框 -->
+    <div id="member-tooltip" class="member-tooltip" style="display: none;">
+        <div class="tooltip-header">
+            <strong>成员详细信息</strong>
+        </div>
+        <div class="tooltip-content">
+            <div class="info-section">
+                <h6><span class="icon"></span> 父母信息</h6>
+                <p class="info-text" id="tooltip-parents"></p>
+            </div>
+            <div class="info-section">
+                <h6><span class="icon"></span> 配偶信息</h6>
+                <p class="info-text" id="tooltip-spouses"></p>
+            </div>
+            <div class="info-section">
+                <h6><span class="icon"></span> 子女信息</h6>
+                <p class="info-text" id="tooltip-children"></p>
+            </div>
+        </div>
+    </div>
+    
+    <style>
+        .member-row {
+            cursor: pointer;
+            transition: background-color 0.2s ease;
+        }
+        
+        .member-row:hover {
+            background-color: rgba(102, 126, 234, 0.1) !important;
+        }
+        
+        .member-tooltip {
+            position: fixed;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+            padding: 1.25rem;
+            z-index: 9999;
+            max-width: 350px;
+            min-width: 280px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .tooltip-header {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 1rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        .info-section {
+            margin-bottom: 0.75rem;
+        }
+        
+        .info-section:last-child {
+            margin-bottom: 0;
+        }
+        
+        .info-section h6 {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 0.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .info-text {
+            font-size: 0.9rem;
+            color: #555;
+            margin: 0;
+            line-height: 1.5;
+        }
+        
+        /* 头像上传样式 */
+        .avatar-upload-container {
+            text-align: center;
+        }
+        
+        .avatar-preview {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 2px dashed #ddd;
+            background-color: #f5f5f5;
+            margin: 0 auto;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .avatar-preview:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
+        }
+        
+        .avatar-preview.has-image {
+            border-style: solid;
+            border-color: #667eea;
+        }
+        
+        .avatar-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+        
+        .avatar-default {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, #e6f3ff 0%, #f0f4ff 100%);
+            border-radius: 50%;
+        }
+        
+        .avatar-default.female {
+            background: linear-gradient(135deg, #ffe4e1 0%, #fff0f0 100%);
+        }
+        
+        .avatar-default span {
+            font-size: 36px;
+            color: #4a90e2;
+        }
+        
+        .avatar-default.female span {
+            color: #ff69b4;
+        }
+        
+        .remove-avatar-btn {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background-color: #dc3545;
+            color: white;
+            border: 2px solid white;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+        }
+        
+        .remove-avatar-btn:hover {
+            background-color: #c82333;
+        }
+        
+        #avatar-message.success {
+            color: #198754;
+        }
+        
+        #avatar-message.error {
+            color: #dc3545;
+        }
+        
+        #avatar-message.warning {
+            color: #ffc107;
+        }
+        
+        .badge {
+            font-size: 0.8rem;
+            padding: 0.35em 0.65em;
+        }
+    </style>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const tooltip = document.getElementById('member-tooltip');
+            const rows = document.querySelectorAll('.member-row');
+            
+            rows.forEach(row => {
+                row.addEventListener('mouseenter', function(e) {
+                    const parents = this.getAttribute('data-parents');
+                    const spouses = this.getAttribute('data-spouses');
+                    const children = this.getAttribute('data-children');
+                    
+                    document.getElementById('tooltip-parents').textContent = parents;
+                    document.getElementById('tooltip-spouses').textContent = spouses;
+                    document.getElementById('tooltip-children').textContent = children;
+                    
+                    tooltip.style.display = 'block';
+                    
+                    // 计算位置（避免超出屏幕）
+                    const rect = this.getBoundingClientRect();
+                    let left = rect.right + 10;
+                    let top = rect.top;
+                    
+                    // 如果右侧空间不足，显示在左侧
+                    if (left + 350 > window.innerWidth) {
+                        left = rect.left - 360;
+                    }
+                    
+                    // 如果底部超出屏幕，向上调整
+                    if (top + tooltip.offsetHeight > window.innerHeight) {
+                        top = window.innerHeight - tooltip.offsetHeight - 20;
+                    }
+                    
+                    tooltip.style.left = Math.max(10, left) + 'px';
+                    tooltip.style.top = Math.max(10, top) + 'px';
+                });
+                
+                row.addEventListener('mouseleave', function() {
+                    tooltip.style.display = 'none';
+                });
+                
+                row.addEventListener('mousemove', function(e) {
+                    // 可选：让提示框跟随鼠标移动
+                    // tooltip.style.left = (e.pageX + 15) + 'px';
+                    // tooltip.style.top = (e.pageY + 15) + 'px';
+                });
+            });
+        });
+    </script>
+{% endif %}
+
+{% if action == 'new' or edit_member %}
+<form method="post" class="row g-3" enctype="multipart/form-data">
+    <!-- 头像上传 -->
+    <div class="col-md-4">
+        <label class="form-label">头像</label>
+        <div class="avatar-upload-container">
+            <div class="avatar-preview" id="avatar-preview">
+                {% if edit_member and edit_member.avatar %}
+                <img src="/{{ edit_member.avatar }}" class="avatar-img" alt="头像">
+                <button type="button" class="remove-avatar-btn" id="remove-avatar-btn" data-member-id="{{ edit_member.id }}">×</button>
+                {% else %}
+                <div class="avatar-default" id="avatar-default">
+                    <span id="avatar-default-icon">{{ '♀' if edit_member and edit_member.gender == 'female' else '♂' }}</span>
+                </div>
+                {% endif %}
+            </div>
+            <input type="file" name="avatar" id="avatar-upload" class="avatar-upload" accept="image/png,image/jpeg,image/gif,image/bmp" style="display: none;">
+            <label for="avatar-upload" class="btn btn-outline-primary btn-sm mt-2 w-100">
+                上传头像
+            </label>
+            <small class="text-muted d-block mt-1 text-center">支持 PNG, JPG, GIF, BMP，最大 2MB</small>
+            <div id="avatar-message" class="small mt-1 text-center" style="display: none;"></div>
+        </div>
+    </div>
+    <!-- 基本信息 -->
+    <div class="col-md-4">
+        <label class="form-label">姓名 *</label>
+        <input type="text" name="name" class="form-control" value="{{ edit_member.name if edit_member }}" required>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">性别</label>
+        <select name="gender" class="form-select">
+            <option value="male" {% if not edit_member or edit_member.gender == 'male' %}selected{% endif %}>男 ♂</option>
+            <option value="female" {% if edit_member and edit_member.gender == 'female' %}selected{% endif %}>女 ♀</option>
+        </select>
+    </div>
+    <div class="col-md-4" id="is-married-section" {% if edit_member and edit_member.gender == 'female' %}style="display: none;"{% endif %}>
+        <label class="form-label">是否婚娶</label>
+        <div class="form-check mt-2">
+            <input class="form-check-input" type="radio" name="is_married" id="is-married-yes" value="yes" {% if edit_member and edit_member.spouses %}checked{% elif not edit_member %}checked{% endif %}>
+            <label class="form-check-label" for="is-married-yes">是</label>
+        </div>
+        <div class="form-check">
+            <input class="form-check-input" type="radio" name="is_married" id="is-married-no" value="no" {% if edit_member and not edit_member.spouses %}checked{% endif %}>
+            <label class="form-check-label" for="is-married-no">否</label>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label">字号 <span id="style-name-required" class="required" {% if edit_member and edit_member.gender == 'female' %}style="display: none;"{% endif %}>*</span></label>
+        <input type="text" name="style_name" class="form-control" value="{{ edit_member.style_name if edit_member }}" {% if edit_member and edit_member.gender == 'female' %}data-required="false"{% endif %}>
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">出生日期</label>
+        <input type="date" name="birth_date" class="form-control" 
+               value="{{ edit_member.birth_date.strftime('%Y-%m-%d') if edit_member and edit_member.birth_date }}">
+    </div>
+    <div class="col-md-6">
+        <label class="form-label">去世日期</label>
+        <input type="date" name="death_date" class="form-control" 
+               value="{{ edit_member.death_date.strftime('%Y-%m-%d') if edit_member and edit_member.death_date }}">
+    </div>
+
+    <!-- 配偶输入区域 -->
+    <div class="col-12" id="spouses-section">
+        <h4 class="mb-3">
+            <span class="icon"></span> 配偶信息
+            <small class="text-muted ms-2">记录配偶的基本信息和重要时间节点</small>
+        </h4>
+        
+        <div id="spouses-container">
+            {% if edit_member and edit_member.spouses %}
+                {% for spouse in edit_member.spouses %}
+            <div class="spouse-entry card mb-3 border-0 shadow-sm">
+                <div class="card-header bg-light py-2">
+                    <strong>配偶 #{{ loop.index }}</strong>
+                    <button type="button" class="btn btn-danger btn-sm float-end remove-spouse">×</button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <!-- 基本信息 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">
+                                <span class="required" id="spouse-required-{{ loop.index }}" {% if edit_member and edit_member.gender == 'female' %}style="display: none;"{% endif %}>*</span> 姓名
+                            </label>
+                            <input type="text" name="spouse_name[]" class="form-control spouse-name-input" 
+                                   placeholder="请输入配偶姓名" value="{{ spouse.spouse_name }}" {% if not (edit_member and edit_member.gender == 'female') %}required{% endif %}>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">
+                                籍贯
+                            </label>
+                            <input type="text" name="native_place[]" class="form-control" 
+                                   placeholder="例：江苏南京" value="{{ spouse.native_place or '' }}">
+                        </div>
+                        
+                        <!-- 时间轴区域 -->
+                        <div class="col-12">
+                            <div class="timeline-section p-3 bg-light rounded">
+                                <h6 class="mb-3 text-primary">
+                                    <span class="icon"></span> 人生重要时刻
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-success me-1">出生</span>出生日期
+                                        </label>
+                                        <input type="date" name="spouse_birth_date[]" class="form-control" 
+                                               value="{{ spouse.birth_date.strftime('%Y-%m-%d') if spouse.birth_date else '' }}">
+                                        <small class="text-muted">配偶的出生日期</small>
+                                    </div>
+                                    
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-danger me-1">结婚</span>结婚日期
+                                        </label>
+                                        <input type="date" name="marriage_date[]" class="form-control" 
+                                               value="{{ spouse.marriage_date.strftime('%Y-%m-%d') if spouse.marriage_date else '' }}">
+                                        <small class="text-muted">与该成员的结婚日期</small>
+                                    </div>
+                                    
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-secondary me-1">逝世</span>逝世日期
+                                        </label>
+                                        <input type="date" name="spouse_death_date[]" class="form-control" 
+                                               value="{{ spouse.death_date.strftime('%Y-%m-%d') if spouse.death_date else '' }}">
+                                        <small class="text-muted">配偶的逝世日期（如健在留空）</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+                {% endfor %}
+            {% else %}
+            <div class="spouse-entry card mb-3 border-0 shadow-sm">
+                <div class="card-header bg-light py-2">
+                    <strong>配偶 #1</strong>
+                    <button type="button" class="btn btn-danger btn-sm float-end remove-spouse">×</button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        <!-- 基本信息 -->
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">
+                                <span class="required" id="spouse-required-1">*</span> 姓名
+                            </label>
+                            <input type="text" name="spouse_name[]" class="form-control spouse-name-input" 
+                                   placeholder="请输入配偶姓名" required>
+                        </div>
+                        
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-muted">
+                                籍贯
+                            </label>
+                            <input type="text" name="native_place[]" class="form-control" 
+                                   placeholder="例：江苏南京">
+                        </div>
+                        
+                        <!-- 时间轴区域 -->
+                        <div class="col-12">
+                            <div class="timeline-section p-3 bg-light rounded">
+                                <h6 class="mb-3 text-primary">
+                                    <span class="icon"></span> 人生重要时刻
+                                </h6>
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-success me-1">出生</span>出生日期
+                                        </label>
+                                        <input type="date" name="spouse_birth_date[]" class="form-control">
+                                        <small class="text-muted">配偶的出生日期</small>
+                                    </div>
+                                    
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-danger me-1">结婚</span>结婚日期
+                                        </label>
+                                        <input type="date" name="marriage_date[]" class="form-control">
+                                        <small class="text-muted">与该成员的结婚日期</small>
+                                    </div>
+                                    
+                                    <div class="col-md-4">
+                                        <label class="form-label small">
+                                            <span class="badge bg-secondary me-1">逝世</span>逝世日期
+                                        </label>
+                                        <input type="date" name="spouse_death_date[]" class="form-control">
+                                        <small class="text-muted">配偶的逝世日期（如健在留空）</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+        
+        <button type="button" id="add-spouse" class="btn btn-outline-primary">
+            <span class="icon">+</span> 添加另一位配偶
+        </button>
+        
+        <div class="alert alert-info mt-3">
+            <small>
+                <strong>💡 提示：</strong>
+                <ul class="mb-0 mt-2">
+                    <li><strong>出生日期</strong>：配偶本人的出生年月日</li>
+                    <li><strong>结婚日期</strong>：与该家族成员的结婚登记日期</li>
+                    <li><strong>逝世日期</strong>：配偶去世的日期，如健在请留空</li>
+                    <li><strong>性别规则</strong>：男性成员若填写配偶则为必填；女性成员配偶信息非必填</li>
+                </ul>
+            </small>
+        </div>
+    </div>
+
+    <!-- 父母选择 -->
+    <div class="col-12">
+        <h4>选择父母</h4>
+        <!-- 模式选择：与子女性别无关，始终显示 -->
+        <div class="mb-3" id="parent-mode-section">
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="parent_mode" id="parent-mode-normal" value="normal" {% if not edit_member or edit_member.father_id %}checked{% endif %}>
+                <label class="form-check-label" for="parent-mode-normal">正常模式（父亲为家族成员）</label>
+            </div>
+            <div class="form-check form-check-inline">
+                <input class="form-check-input" type="radio" name="parent_mode" id="parent-mode-marriage" value="marriage" {% if edit_member and edit_member.mother_id and not edit_member.father_id %}checked{% endif %}>
+                <label class="form-check-label" for="parent-mode-marriage">招亲模式（母亲为家族成员）</label>
+            </div>
+        </div>
+        <div class="alert alert-info small mb-3">
+            <strong>模式说明：</strong>
+            <ul class="mb-0 mt-2">
+                <li><strong>正常模式</strong>：父亲为家族成员，母亲从父亲配偶中选择</li>
+                <li><strong>招亲模式</strong>：母亲为家族成员，父亲从母亲配偶中选择</li>
+            </ul>
+        </div>
+    </div>
+    
+    <!-- 正常模式：父亲选择 -->
+    <div class="col-md-6" id="father-section">
+        <label class="form-label">父亲 <span class="text-muted small">(仅限男性家族成员)</span></label>
+        <select name="father_id" class="form-select" id="father-select">
+            <option value="">-- 无 --</option>
+        </select>
+    </div>
+    
+    <!-- 母亲选择 -->
+    <div class="col-md-6" id="mother-section">
+        <label class="form-label">母亲 <span class="text-muted small">(仅限女性家族成员)</span></label>
+        <select name="mother_id" class="form-select" id="mother-select">
+            <option value="">-- 无 --</option>
+        </select>
+        {% if edit_member and edit_member.mother_name %}
+        <div class="mt-1 small text-muted">原母亲姓名: {{ edit_member.mother_name }}</div>
+        {% endif %}
+    </div>
+    
+    <!-- 子女信息 -->
+    <div class="col-12 mt-4">
+        <h4>子女信息</h4>
+        <p class="text-muted small">已有的子女关系将自动关联，以下可添加新子女</p>
+        
+        <!-- 现有子女列表 -->
+        {% if edit_member and edit_member.children %}
+        <div class="mb-3">
+            <label class="form-label small">已有子女</label>
+            <div class="border p-2 rounded">
+                {% for child in edit_member.children %}
+                <span class="badge bg-success me-1">{{ child.name }} (ID: {{ child.id }})</span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- 添加新子女 -->
+        <div id="children-container">
+            <div class="child-entry row mb-2">
+                <div class="col-md-4">
+                    <label class="form-label small">子女姓名</label>
+                    <input type="text" name="child_name[]" class="form-control form-control-sm" placeholder="子女姓名">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">性别</label>
+                    <select name="child_gender[]" class="form-select form-select-sm">
+                        <option value="male">男</option>
+                        <option value="female">女</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">出生日期</label>
+                    <input type="date" name="child_birth_date[]" class="form-control form-control-sm">
+                </div>
+                <div class="col-md-2 align-self-end">
+                    <button type="button" class="btn btn-sm btn-outline-danger remove-child">删除</button>
+                </div>
+            </div>
+        </div>
+        <button type="button" id="add-child" class="btn btn-sm btn-outline-primary mb-3">
+            <span class="icon">+</span> 添加子女
+        </button>
+    </div>
+
+    <div class="col-12">
+        <button type="submit" class="btn btn-primary">
+            {% if edit_member %}更新成员{% else %}添加成员{% endif %}
+        </button>
+        <a href="{{ url_for('main.members') }}" class="btn btn-secondary">取消</a>
+    </div>
+</form>
+
+<script>
+// 性别选择联动控制
+document.addEventListener('DOMContentLoaded', function() {
+    const genderSelect = document.querySelector('select[name="gender"]');
+    const styleNameRequired = document.getElementById('style-name-required');
+    const styleNameInput = document.querySelector('input[name="style_name"]');
+    const spousesSection = document.getElementById('spouses-section');
+    const isMarriedSection = document.getElementById('is-married-section');
+    const isMarriedYes = document.getElementById('is-married-yes');
+    const isMarriedNo = document.getElementById('is-married-no');
+    const parentModeSection = document.getElementById('parent-mode-section');
+    
+    function updateFormBasedOnGenderAndMarriage() {
+        if (genderSelect && genderSelect.value === 'female') {
+            // 女性：字号和配偶都不是必填项，但配偶信息区域仍然展示
+            if (styleNameRequired) {
+                styleNameRequired.style.display = 'none';
+            }
+            if (styleNameInput) {
+                styleNameInput.removeAttribute('required');
+            }
+            // 隐藏婚娶选项
+            if (isMarriedSection) {
+                isMarriedSection.style.display = 'none';
+            }
+            // 女性：配偶信息展示但非必填
+            if (spousesSection) {
+                spousesSection.style.display = 'block';
+                // 移除所有配偶姓名的 required 属性
+                spousesSection.querySelectorAll('input[name="spouse_name[]"]').forEach(el => {
+                    el.removeAttribute('required');
+                });
+                // 隐藏所有必填标记
+                spousesSection.querySelectorAll('.required').forEach(el => {
+                    el.style.display = 'none';
+                });
+            }
+            // 模式选择对所有性别都可见，与子女性别无关
+            if (parentModeSection) {
+                parentModeSection.style.display = 'block';
+            }
+        } else {
+            // 男性：字号是必填项
+            if (styleNameRequired) {
+                styleNameRequired.style.display = 'inline';
+            }
+            if (styleNameInput) {
+                styleNameInput.setAttribute('required', 'required');
+            }
+            // 显示婚娶选项
+            if (isMarriedSection) {
+                isMarriedSection.style.display = 'block';
+            }
+            
+            // 检查是否婚娶
+            const isMarried = !isMarriedNo || (isMarriedYes && isMarriedYes.checked);
+            
+            if (spousesSection) {
+                spousesSection.style.display = 'block';
+                // 男性：如果婚娶则配偶必填，否则非必填
+                const spouseNameInputs = spousesSection.querySelectorAll('input[name="spouse_name[]"]');
+                if (isMarried && spouseNameInputs.length > 0) {
+                    spouseNameInputs[0].setAttribute('required', 'required');
+                    spousesSection.querySelectorAll('.required').forEach(el => {
+                        el.style.display = 'inline';
+                    });
+                } else {
+                    spouseNameInputs.forEach(el => {
+                        el.removeAttribute('required');
+                    });
+                    spousesSection.querySelectorAll('.required').forEach(el => {
+                        el.style.display = 'none';
+                    });
+                }
+            }
+            // 男性：显示招亲模式选择
+            if (parentModeSection) {
+                parentModeSection.style.display = 'block';
+            }
+        }
+    }
+    
+    // 初始加载时执行一次
+    updateFormBasedOnGenderAndMarriage();
+    
+    // 监听性别变化
+    if (genderSelect) {
+        genderSelect.addEventListener('change', updateFormBasedOnGenderAndMarriage);
+    }
+    
+    // 监听婚娶选项变化
+    if (isMarriedYes) {
+        isMarriedYes.addEventListener('change', updateFormBasedOnGenderAndMarriage);
+    }
+    if (isMarriedNo) {
+        isMarriedNo.addEventListener('change', updateFormBasedOnGenderAndMarriage);
+    }
+});
+
+// 动态添加配偶字段
+document.getElementById('add-spouse').addEventListener('click', function() {
+    const container = document.getElementById('spouses-container');
+    const newEntry = container.children[0].cloneNode(true);
+    // 清空新字段的值
+    newEntry.querySelectorAll('input').forEach(input => input.value = '');
+    container.appendChild(newEntry);
+    attachRemoveSpouseListener();
+});
+
+// 删除配偶字段
+function attachRemoveSpouseListener() {
+    document.querySelectorAll('.remove-spouse').forEach(button => {
+        button.onclick = function() {
+            if (document.querySelectorAll('.spouse-entry').length > 1) {
+                this.closest('.spouse-entry').remove();
+            }
+        };
+    });
+}
+attachRemoveSpouseListener();
+
+// 动态添加子女字段
+document.getElementById('add-child').addEventListener('click', function() {
+    const container = document.getElementById('children-container');
+    const template = container.querySelector('.child-entry');
+    const newEntry = template.cloneNode(true);
+    // 清空新字段的值
+    newEntry.querySelectorAll('input').forEach(input => input.value = '');
+    newEntry.querySelectorAll('select').forEach(select => select.value = 'male');
+    container.appendChild(newEntry);
+    attachRemoveChildListener();
+});
+
+// 删除子女字段
+function attachRemoveChildListener() {
+    document.querySelectorAll('.remove-child').forEach(button => {
+        button.onclick = function() {
+            this.closest('.child-entry').remove();
+        };
+    });
+}
+
+// 页面加载时初始化父亲选择（仅限男性成员）
+function loadFatherOptions() {
+    const fatherSelect = document.getElementById('father-select');
+    const currentFatherId = fatherSelect.getAttribute('data-current-value') || '';
+    
+    fatherSelect.innerHTML = '<option value="">-- 无 --</option>';
+    fatherSelect.disabled = true;
+    
+    fetch('/api/male-members')
+        .then(response => response.json())
+        .then(members => {
+            members.forEach(member => {
+                // 排除自己（编辑模式）
+                {% if edit_member %}
+                if (member.id === {{ edit_member.id }}) {
+                    return;
+                }
+                {% endif %}
+                
+                const option = document.createElement('option');
+                option.value = member.id;
+                option.textContent = `${member.name}${member.style_name ? ' (' + member.style_name + ')' : ''} (ID: ${member.id})`;
+                if (member.has_spouse) {
+                    option.textContent += ' ✓';
+                }
+                if (currentFatherId && member.id === parseInt(currentFatherId)) {
+                    option.selected = true;
+                }
+                fatherSelect.appendChild(option);
+            });
+            fatherSelect.disabled = false;
+            
+            // 如果有当前父亲ID，触发母亲加载
+            if (currentFatherId) {
+                loadMotherOptions(currentFatherId);
+            }
+        })
+        .catch(err => {
+            console.error('加载男性成员失败:', err);
+            fatherSelect.innerHTML = '<option value="">加载失败，请重试</option>';
+            fatherSelect.disabled = false;
+        });
+}
+
+// 页面加载时初始化母亲选择（仅限女性成员，招亲模式使用）
+function loadMotherOptionsForMarriage() {
+    const motherSelect = document.getElementById('mother-select');
+    const currentMotherId = motherSelect.getAttribute('data-current-mother-id') || '';
+    
+    motherSelect.innerHTML = '<option value="">-- 无 --</option>';
+    motherSelect.disabled = true;
+    
+    fetch('/api/female-members')
+        .then(response => response.json())
+        .then(members => {
+            members.forEach(member => {
+                // 排除自己（编辑模式）
+                {% if edit_member %}
+                if (member.id === {{ edit_member.id }}) {
+                    return;
+                }
+                {% endif %}
+                
+                const option = document.createElement('option');
+                option.value = member.id;
+                option.textContent = `${member.name}${member.style_name ? ' (' + member.style_name + ')' : ''} (ID: ${member.id})`;
+                if (member.has_spouse) {
+                    option.textContent += ' ✓';
+                }
+                if (currentMotherId && member.id === parseInt(currentMotherId)) {
+                    option.selected = true;
+                }
+                motherSelect.appendChild(option);
+            });
+            motherSelect.disabled = false;
+            
+            // 如果有当前母亲ID，触发父亲加载（招亲模式）
+            if (currentMotherId) {
+                loadFatherOptionsFromMother(currentMotherId);
+            }
+        })
+        .catch(err => {
+            console.error('加载女性成员失败:', err);
+            motherSelect.innerHTML = '<option value="">加载失败，请重试</option>';
+            motherSelect.disabled = false;
+        });
+}
+
+// 父亲选择联动母亲（加载父亲的配偶作为母亲候选）
+function loadMotherOptions(fatherId) {
+    const motherSelect = document.getElementById('mother-select');
+    const isMarriageMode = document.getElementById('parent-mode-marriage').checked;
+    
+    if (isMarriageMode) {
+        return;
+    }
+    
+    if (fatherId) {
+        motherSelect.innerHTML = '<option value="">加载中...</option>';
+        motherSelect.disabled = true;
+        
+        fetch(`/api/spouses/${fatherId}`)
+            .then(response => response.json())
+            .then(spouses => {
+                motherSelect.innerHTML = '<option value="">-- 选择母亲 --</option>';
+                
+                if (spouses.length === 0) {
+                    motherSelect.innerHTML += '<option value="" disabled>父亲暂无配偶记录</option>';
+                } else {
+                    spouses.forEach((spouse, index) => {
+                        const option = document.createElement('option');
+                        option.value = 'spouse:' + spouse.id;
+                        option.textContent = `${spouse.name} (${spouse.birth_year || '?'})`;
+                        motherSelect.appendChild(option);
+                        
+                        // 如果只有一个配偶，默认选中
+                        if (spouses.length === 1) {
+                            option.selected = true;
+                        }
+                    });
+                }
+                motherSelect.disabled = false;
+            })
+            .catch(err => {
+                console.error('加载配偶失败:', err);
+                motherSelect.innerHTML = '<option value="">加载失败，请重试</option>';
+                motherSelect.disabled = false;
+            });
+    } else {
+        motherSelect.innerHTML = '<option value="">-- 请先选择父亲 --</option>';
+        motherSelect.disabled = false;
+    }
+}
+
+// 招亲模式：母亲选择联动父亲（加载母亲的配偶作为父亲候选）
+function loadFatherOptionsFromMother(motherId) {
+    const fatherSelect = document.getElementById('father-select');
+    const isMarriageMode = document.getElementById('parent-mode-marriage')?.checked;
+    
+    if (!motherId) {
+        fatherSelect.innerHTML = '<option value="">-- 请先选择母亲（招亲模式）--</option>';
+        fatherSelect.disabled = !isMarriageMode;
+        return;
+    }
+    
+    // 招亲模式下，母亲选定后才能选择父亲
+    if (isMarriageMode) {
+        fatherSelect.innerHTML = '<option value="">加载中...</option>';
+        fatherSelect.disabled = true;
+        
+        fetch(`/api/spouses/${motherId}`)
+            .then(response => response.json())
+            .then(spouses => {
+                if (spouses.length === 0) {
+                    // 母亲没有配偶，清空并禁用父亲选择
+                    fatherSelect.innerHTML = '<option value="">母亲暂无配偶记录</option>';
+                    fatherSelect.disabled = true;
+                } else {
+                    // 母亲有配偶，从配偶中选择父亲
+                    fatherSelect.innerHTML = '<option value="">-- 选择父亲（从母亲配偶中）--</option>';
+                    
+                    spouses.forEach((spouse, index) => {
+                        const option = document.createElement('option');
+                        option.value = 'spouse:' + spouse.id;
+                        option.textContent = `${spouse.name} (${spouse.birth_year || '?'})`;
+                        fatherSelect.appendChild(option);
+                        
+                        // 如果只有一个配偶，默认选中（唯一选项）
+                        if (spouses.length === 1) {
+                            option.selected = true;
+                        }
+                    });
+                    fatherSelect.disabled = false;
+                }
+            })
+            .catch(err => {
+                console.error('加载配偶失败:', err);
+                fatherSelect.innerHTML = '<option value="">加载失败，请重试</option>';
+                fatherSelect.disabled = true;
+            });
+    }
+}
+
+// 切换父母选择模式
+function switchParentMode(mode) {
+    const fatherSelect = document.getElementById('father-select');
+    const motherSelect = document.getElementById('mother-select');
+    
+    if (mode === 'normal') {
+        // 正常模式：父亲选家族男性，母亲选父亲配偶
+        loadFatherOptions();
+        motherSelect.innerHTML = '<option value="">-- 请先选择父亲 --</option>';
+    } else {
+        // 招亲模式：母亲选家族女性，父亲选母亲配偶
+        // 先加载母亲列表（仅限女性家族成员）
+        loadMotherOptionsForMarriage();
+        // 初始化父亲选择框，等待母亲选择后再加载配偶
+        fatherSelect.innerHTML = '<option value="">-- 请先选择母亲 --</option>';
+        fatherSelect.disabled = true;
+    }
+}
+
+// 绑定事件
+document.addEventListener('DOMContentLoaded', function() {
+    const fatherSelect = document.getElementById('father-select');
+    const motherSelect = document.getElementById('mother-select');
+    
+    // 设置当前值（编辑模式）
+    {% if edit_member %}
+    if ({{ edit_member.father_id or 'null' }}) {
+        fatherSelect.setAttribute('data-current-value', '{{ edit_member.father_id }}');
+    }
+    if ({{ edit_member.mother_id or 'null' }}) {
+        motherSelect.setAttribute('data-current-mother-id', '{{ edit_member.mother_id }}');
+    }
+    {% endif %}
+    
+    // 初始加载：根据当前选中的模式加载对应选项
+    {% if edit_member and edit_member.mother_id and not edit_member.father_id %}
+    // 招亲模式：有母亲ID但无父亲ID
+    loadMotherOptionsForMarriage();
+    {% else %}
+    // 正常模式：有父亲ID或无父母信息
+    loadFatherOptions();
+    {% endif %}
+    
+    // 正常模式：父亲选择联动母亲
+    fatherSelect.addEventListener('change', function() {
+        if (document.getElementById('parent-mode-normal').checked) {
+            loadMotherOptions(this.value);
+        }
+    });
+    
+    // 招亲模式：母亲选择联动父亲
+    motherSelect.addEventListener('change', function() {
+        if (document.getElementById('parent-mode-marriage').checked) {
+            loadFatherOptionsFromMother(this.value);
+        }
+    });
+    
+    // 模式切换
+    document.querySelectorAll('input[name="parent_mode"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            switchParentMode(this.value);
+        });
+    });
+    
+    // 头像上传预览与验证
+    const avatarUpload = document.getElementById('avatar-upload');
+    const avatarPreview = document.getElementById('avatar-preview');
+    const avatarMessage = document.getElementById('avatar-message');
+    const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB
+    const ALLOWED_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/bmp'];
+    
+    function showAvatarMessage(text, type) {
+        avatarMessage.textContent = text;
+        avatarMessage.className = 'small mt-1 text-center ' + type;
+        avatarMessage.style.display = 'block';
+        if (type === 'success') {
+            setTimeout(function() { avatarMessage.style.display = 'none'; }, 3000);
+        }
+    }
+    
+    avatarUpload.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        
+        // 验证文件类型
+        if (ALLOWED_TYPES.indexOf(file.type) === -1) {
+            showAvatarMessage('不支持的文件格式，请上传 PNG、JPG、GIF 或 BMP 图片', 'error');
+            this.value = '';
+            return;
+        }
+        
+        // 验证文件大小
+        if (file.size > MAX_FILE_SIZE) {
+            var sizeMB = (file.size / 1024 / 1024).toFixed(1);
+            showAvatarMessage('文件过大（' + sizeMB + 'MB），最大允许 2MB', 'error');
+            this.value = '';
+            return;
+        }
+        
+        // 验证图片尺寸
+        var reader = new FileReader();
+        reader.onload = function(event) {
+            var img = new Image();
+            img.onload = function() {
+                var w = img.width;
+                var h = img.height;
+                
+                // 建议正方形图片
+                if (w !== h) {
+                    showAvatarMessage('图片为 ' + w + 'x' + h + '，建议使用正方形图片以获得最佳显示效果', 'warning');
+                } else if (w < 100 || h < 100) {
+                    showAvatarMessage('图片分辨率过低（' + w + 'x' + h + '），建议至少 200x200', 'warning');
+                } else {
+                    showAvatarMessage('上传成功！图片 ' + w + 'x' + h, 'success');
+                }
+                
+                // 显示预览
+                var existingImg = avatarPreview.querySelector('.avatar-img');
+                var existingDefault = avatarPreview.querySelector('.avatar-default');
+                
+                if (existingDefault) {
+                    existingDefault.remove();
+                }
+                
+                if (!existingImg) {
+                    existingImg = document.createElement('img');
+                    existingImg.className = 'avatar-img';
+                    existingImg.alt = '头像';
+                    
+                    // 添加删除按钮（如果不存在）
+                    if (!avatarPreview.querySelector('.remove-avatar-btn')) {
+                        var removeBtn = document.createElement('button');
+                        removeBtn.type = 'button';
+                        removeBtn.className = 'remove-avatar-btn';
+                        removeBtn.id = 'remove-avatar-btn';
+                        removeBtn.textContent = '×';
+                        removeBtn.addEventListener('click', function(ev) {
+                            ev.stopPropagation();
+                            removeAvatarPreview();
+                        });
+                        avatarPreview.appendChild(removeBtn);
+                    }
+                    
+                    avatarPreview.insertBefore(existingImg, avatarPreview.firstChild);
+                }
+                
+                existingImg.src = event.target.result;
+                avatarPreview.classList.add('has-image');
+            };
+            img.onerror = function() {
+                showAvatarMessage('图片加载失败，文件可能已损坏', 'error');
+                avatarUpload.value = '';
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+    
+    function removeAvatarPreview() {
+        var imgEl = avatarPreview.querySelector('.avatar-img');
+        var removeBtn = avatarPreview.querySelector('.remove-avatar-btn');
+        
+        if (imgEl) imgEl.remove();
+        if (removeBtn) removeBtn.remove();
+        
+        avatarPreview.classList.remove('has-image');
+        
+        // 恢复默认图标
+        var defaultDiv = document.createElement('div');
+        defaultDiv.className = 'avatar-default';
+        defaultDiv.id = 'avatar-default';
+        var genderSelect = document.querySelector('select[name="gender"]');
+        var isFemale = genderSelect && genderSelect.value === 'female';
+        if (isFemale) {
+            defaultDiv.classList.add('female');
+        }
+        var span = document.createElement('span');
+        span.id = 'avatar-default-icon';
+        span.textContent = isFemale ? '♀' : '♂';
+        defaultDiv.appendChild(span);
+        avatarPreview.insertBefore(defaultDiv, avatarPreview.firstChild);
+        
+        avatarUpload.value = '';
+        showAvatarMessage('头像已移除', 'success');
+    }
+    
+    // 头像预览点击触发上传
+    avatarPreview.addEventListener('click', function() {
+        avatarUpload.click();
+    });
+    
+    // 删除已有头像（服务器端）
+    var existingRemoveBtn = document.getElementById('remove-avatar-btn');
+    if (existingRemoveBtn && existingRemoveBtn.dataset.memberId) {
+        existingRemoveBtn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var memberId = this.dataset.memberId;
+            
+            fetch('/api/remove-avatar/' + memberId, {
+                method: 'POST'
+            })
+            .then(function(response) { return response.json(); })
+            .then(function(data) {
+                if (data.success) {
+                    removeAvatarPreview();
+                } else {
+                    showAvatarMessage(data.message || '删除失败', 'error');
+                }
+            })
+            .catch(function(err) {
+                showAvatarMessage('网络错误，请重试', 'error');
+            });
+        });
+    }
+    
+    // 性别切换时更新默认头像图标
+    var genderSelect = document.querySelector('select[name="gender"]');
+    if (genderSelect) {
+        genderSelect.addEventListener('change', function() {
+            var defaultIcon = document.getElementById('avatar-default-icon');
+            var defaultDiv = document.getElementById('avatar-default');
+            if (defaultIcon && defaultDiv) {
+                var isFemale = this.value === 'female';
+                defaultIcon.textContent = isFemale ? '♀' : '♂';
+                if (isFemale) {
+                    defaultDiv.classList.add('female');
+                } else {
+                    defaultDiv.classList.remove('female');
+                }
+            }
+        });
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

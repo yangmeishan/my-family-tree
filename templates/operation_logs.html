@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}操作日志 - 横山沛郡族谱{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h2 class="h4 mb-0">📋 操作日志</h2>
+    </div>
+    <div class="card-body">
+        <!-- 筛选表单 -->
+        <form method="get" class="mb-4">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <input type="number" class="form-control" name="user_id" value="{{ user_id or '' }}"
+                           placeholder="按用户ID筛选">
+                </div>
+                <div class="col-md-3">
+                    <select class="form-select" name="module">
+                        <option value="">全部模块</option>
+                        <option value="member" {% if module == 'member' %}selected{% endif %}>成员管理</option>
+                        <option value="user" {% if module == 'user' %}selected{% endif %}>用户管理</option>
+                        <option value="system" {% if module == 'system' %}selected{% endif %}>系统管理</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-primary">筛选</button>
+                    <a href="{{ url_for('main.operation_logs') }}" class="btn btn-secondary ms-2">重置</a>
+                </div>
+            </div>
+        </form>
+
+        <!-- 日志表格 -->
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>操作用户</th>
+                        <th>操作时间</th>
+                        <th>操作类型</th>
+                        <th>操作模块</th>
+                        <th>目标ID</th>
+                        <th>目标名称</th>
+                        <th>操作详情</th>
+                        <th>操作IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for log in logs %}
+                    <tr>
+                        <td>{{ log.id }}</td>
+                        <td>{{ log.username }}</td>
+                        <td>{{ log.operation_time.strftime('%Y-%m-%d %H:%M:%S') if log.operation_time else '-' }}</td>
+                        <td>
+                            {% set type_map = {
+                                'add_member': '添加成员',
+                                'edit_member': '编辑成员',
+                                'delete_member': '删除成员',
+                                'add_user': '添加用户',
+                                'edit_user': '编辑用户',
+                                'delete_user': '删除用户',
+                                'create_backup': '创建备份',
+                                'restore_backup': '恢复备份'
+                            } %}
+                            <span class="badge bg-info">{{ type_map.get(log.operation_type, log.operation_type) }}</span>
+                        </td>
+                        <td>
+                            {% set module_map = {
+                                'member': '成员管理',
+                                'user': '用户管理',
+                                'system': '系统管理'
+                            } %}
+                            {{ module_map.get(log.operation_module, log.operation_module) }}
+                        </td>
+                        <td>{{ log.target_id or '-' }}</td>
+                        <td>{{ log.target_name or '-' }}</td>
+                        <td>{{ log.operation_detail[:100] + '...' if log.operation_detail and log.operation_detail|length > 100 else (log.operation_detail or '-') }}</td>
+                        <td>{{ log.ip_address or '-' }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="9" class="text-center text-muted py-4">暂无操作日志记录</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        {% if pagination.pages > 1 %}
+        <nav aria-label="Page navigation" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="?page={{ pagination.prev_num }}{% if user_id %}&user_id={{ user_id }}{% endif %}{% if module %}&module={{ module }}{% endif %}">
+                        上一页
+                    </a>
+                </li>
+                {% for page in pagination.iter_pages() %}
+                <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                    <a class="page-link" href="?page={{ page }}{% if user_id %}&user_id={{ user_id }}{% endif %}{% if module %}&module={{ module }}{% endif %}">
+                        {{ page }}
+                    </a>
+                </li>
+                {% endfor %}
+                <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="?page={{ pagination.next_num }}{% if user_id %}&user_id={{ user_id }}{% endif %}{% if module %}&module={{ module }}{% endif %}">
+                        下一页
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

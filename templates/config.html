@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}家族配置管理 - 横山沛郡族谱{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h2 class="h4 mb-0">⚙️ 家族配置管理</h2>
+        <a href="{{ url_for('main.index') }}" class="btn btn-light btn-sm">
+            查看首页效果
+        </a>
+    </div>
+    <div class="card-body">
+        <!-- 配置列表 -->
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="card-title mb-0">📝 家族简介</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted text-sm" style="white-space: pre-line; max-height: 150px; overflow-y: auto;">
+                            {% set intro = configs | selectattr('config_key', 'equalto', 'family_intro') | first %}
+                            {{ intro.config_value[:200] if intro else '暂无内容' }}{% if intro and intro.config_value | length > 200 %}...{% endif %}
+                        </p>
+                        <a href="{{ url_for('main.config_edit', config_key='family_intro') }}" class="btn btn-primary btn-sm mt-2">
+                            编辑
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="card-title mb-0">🏡 祖居地</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted text-sm" style="white-space: pre-line; max-height: 150px; overflow-y: auto;">
+                            {% set residence = configs | selectattr('config_key', 'equalto', 'hometown_residence') | first %}
+                            {{ residence.config_value[:200] if residence else '暂无内容' }}{% if residence and residence.config_value | length > 200 %}...{% endif %}
+                        </p>
+                        <a href="{{ url_for('main.config_edit', config_key='hometown_residence') }}" class="btn btn-primary btn-sm mt-2">
+                            编辑
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-warning text-white">
+                        <h5 class="card-title mb-0">🌾 风土人情</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted text-sm" style="white-space: pre-line; max-height: 150px; overflow-y: auto;">
+                            {% set customs = configs | selectattr('config_key', 'equalto', 'hometown_customs') | first %}
+                            {{ customs.config_value[:200] if customs else '暂无内容' }}{% if customs and customs.config_value | length > 200 %}...{% endif %}
+                        </p>
+                        <a href="{{ url_for('main.config_edit', config_key='hometown_customs') }}" class="btn btn-primary btn-sm mt-2">
+                            编辑
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-4">
+                <div class="card shadow-sm border-0">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="card-title mb-0">📚 家族文化</h5>
+                    </div>
+                    <div class="card-body">
+                        <p class="text-muted text-sm" style="white-space: pre-line; max-height: 150px; overflow-y: auto;">
+                            {% set culture = configs | selectattr('config_key', 'equalto', 'hometown_culture') | first %}
+                            {{ culture.config_value[:200] if culture else '暂无内容' }}{% if culture and culture.config_value | length > 200 %}...{% endif %}
+                        </p>
+                        <a href="{{ url_for('main.config_edit', config_key='hometown_culture') }}" class="btn btn-primary btn-sm mt-2">
+                            编辑
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

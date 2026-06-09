@@ -1,0 +1,571 @@
+<!-- family_tree.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+    <h2>家族族谱图</h2>
+    
+    <!-- 根节点选择器 -->
+    <div class="mb-3">
+        <label for="rootSelect" class="form-label">选择根节点:</label>
+        {% if members and members|length > 0 %}
+            <select class="form-select" id="rootSelect">
+                {% for member in members %}
+                <option value="{{ member.id }}" {% if member.id == root_id %}selected{% endif %}>
+                    {{ member.name }} ({{ member.style_name or '无字号' }})
+                </option>
+                {% endfor %}
+            </select>
+            
+            <button id="loadTreeBtn" class="btn btn-primary mt-2">加载族谱</button>
+        {% else %}
+            <!-- 当没有成员时的友好提示 -->
+            <div class="alert alert-warning">
+                <strong>提示：</strong>当前数据库中没有成员数据，请先前往 <a href="{{ url_for('main.members') }}">成员管理</a> 添加成员。
+            </div>
+        {% endif %}
+    </div>
+
+    <!-- 错误提示区域 -->
+    <div id="errorMessage" class="alert alert-danger" style="display: none;"></div>
+
+    <!-- 族谱图容器 -->
+    <div id="treeContainer" class="mt-4"></div>
+</div>
+
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script>
+    // 全局变量存储当前根ID
+    let currentRootId = parseInt("{{ root_id or 0 }}", 10);
+
+    // 渲染D3树状图
+    function renderTree(data) {
+        const container = document.getElementById('treeContainer');
+        container.innerHTML = '';
+
+        if (!data || !data.children || data.children.length === 0) {
+            container.innerHTML = '<p class="text-muted">该成员暂无后代信息。</p>';
+            return;
+        }
+
+        const width = 800;
+        const height = 600;
+
+        const treeLayout = d3.tree().size([height, width - 160]);
+        const root = d3.hierarchy(data);
+        treeLayout(root);
+
+        const svg = d3.select(container)
+            .append('svg')
+            .attr('width', width)
+            .attr('height', height)
+            .append('g')
+            .attr('transform', 'translate(40,0)');
+
+        // 绘制连线
+        svg.selectAll('.link')
+            .data(root.links())
+            .enter().append('line')
+            .attr('class', 'link')
+            .attr('x1', d => d.source.y)
+            .attr('y1', d => d.source.x)
+            .attr('x2', d => d.target.y)
+            .attr('y2', d => d.target.x)
+            .style('stroke', '#ccc');
+
+        // 绘制节点
+        const node = svg.selectAll('.node')
+            .data(root.descendants())
+            .enter().append('g')
+            .attr('class', 'node')
+            .attr('transform', d => `translate(${d.y},${d.x})`);
+
+        // 添加圆形裁剪定义
+        svg.append('defs')
+            .append('clipPath')
+            .attr('id', 'avatar-clip')
+            .append('circle')
+            .attr('cx', 0)
+            .attr('cy', 0)
+            .attr('r', 12);
+
+        // 创建包含头像的组
+        const avatarGroup = node.append('g').attr('class', 'avatar-group');
+
+        // 绘制圆形背景
+        avatarGroup.append('circle')
+            .attr('r', 14)
+            .style('fill', d => {
+                if (d.data.is_root) return '#fff';
+                return d.data.gender === 'female' ? '#ffe4e1' : '#e6f3ff';
+            })
+            .style('stroke', d => {
+                if (d.data.is_root) return '#ff6b6b';
+                return d.data.gender === 'female' ? '#ff69b4' : '#4a90e2';
+            })
+            .style('stroke-width', d => d.data.is_root ? '3px' : '2.5px');
+
+        // 添加头像或默认图标
+        avatarGroup.each(function(d) {
+            const group = d3.select(this);
+            const hasAvatar = d.data.avatar;
+            
+            if (hasAvatar) {
+                // 有头像：添加图片并裁剪为圆形
+                group.append('image')
+                    .attr('xlink:href', d.data.avatar)
+                    .attr('x', -12)
+                    .attr('y', -12)
+                    .attr('width', 24)
+                    .attr('height', 24)
+                    .attr('preserveAspectRatio', 'xMidYMid slice')
+                    .attr('clip-path', 'url(#avatar-clip)');
+            } else {
+                // 无头像：根据性别添加默认图标
+                group.append('text')
+                    .attr('x', 0)
+                    .attr('y', 5)
+                    .style('text-anchor', 'middle')
+                    .style('font-size', '16px')
+                    .style('font-weight', 'bold')
+                    .style('fill', d.data.gender === 'female' ? '#ff69b4' : '#4a90e2')
+                    .text(d.data.gender === 'female' ? '♀' : '♂');
+            }
+        });
+
+        // 添加姓名标签（主标签）
+        node.append('text')
+            .attr('dy', -10)
+            .attr('x', 0)
+            .style('text-anchor', 'middle')
+            .style('font-family', 'Microsoft YaHei, SimSun, Arial, sans-serif')
+            .style('font-size', '14px')
+            .style('font-weight', 'bold')
+            .style('fill', d => d.data.gender === 'female' ? '#d63384' : '#333')
+            .text(d => {
+                const name = d.data.name || '未知';
+                return name.length > 8 ? name.substring(0, 8) + '...' : name;
+            });
+
+        // 添加字号标签（如果有）
+        node.filter(d => d.data.style_name)
+            .append('text')
+            .attr('dy', 5)
+            .attr('x', 0)
+            .style('text-anchor', 'middle')
+            .style('font-family', 'Microsoft YaHei, SimSun, Arial, sans-serif')
+            .style('font-size', '10px')
+            .style('fill', '#888')
+            .style('font-style', 'italic')
+            .text(d => d.data.style_name);
+
+        // 添加生卒年标签（副标签）
+        node.append('text')
+            .attr('dy', 20)
+            .attr('x', 0)
+            .style('text-anchor', 'middle')
+            .style('font-family', 'Microsoft YaHei, SimSun, Arial, sans-serif')
+            .style('font-size', '11px')
+            .style('fill', '#666')
+            .text(d => {
+                const birth = d.data.birth_year || '?';
+                const death = d.data.death_year || '?';
+                return `${birth}-${death}`;
+            });
+
+        // 为节点添加悬停事件（延迟执行确保DOM已渲染）
+        setTimeout(() => {
+            if (window.addTreeHoverEvents) {
+                window.addTreeHoverEvents();
+            }
+        }, 100);
+    }
+
+    // 创建悬停提示框功能
+    function createHoverTooltip() {
+        const tooltip = document.createElement('div');
+        tooltip.id = 'tree-tooltip';
+        tooltip.className = 'tree-tooltip';
+        tooltip.style.display = 'none';
+        document.body.appendChild(tooltip);
+        
+        // 为所有节点添加悬停事件（在树渲染后调用）
+        window.addTreeHoverEvents = function() {
+            const nodes = d3.selectAll('.node');
+            
+            nodes.on('mouseover', function(event, d) {
+                const data = d.data;
+                
+                // 构建提示内容
+                let content = `
+                    <div class="tooltip-header">
+                        <strong>${data.gender === 'female' ? '♀' : '♂'} ${data.name}</strong>
+                        ${data.style_name ? `<span class="style-name">(${data.style_name})</span>` : ''}
+                    </div>
+                    <div class="tooltip-body">
+                        <div class="info-row">
+                            <span class="label">生卒年：</span>
+                            <span class="value">${data.birth_year}-${data.death_year}</span>
+                        </div>
+                `;
+                
+                // 配偶信息
+                if (data.spouses && data.spouses.length > 0) {
+                    content += `<div class="info-row"><span class="label">配偶：</span><span class="value">`;
+                    data.spouses.forEach((spouse, idx) => {
+                        content += spouse.name;
+                        if (spouse.marriage_date) {
+                            content += ` <small>(婚于${spouse.marriage_date})</small>`;
+                        }
+                        if (idx < data.spouses.length - 1) content += ', ';
+                    });
+                    content += `</span></div>`;
+                } else {
+                    content += `<div class="info-row"><span class="label">配偶：</span><span class="value text-muted">无</span></div>`;
+                }
+                
+                // 子女信息
+                content += `
+                    <div class="info-row">
+                        <span class="label">子女：</span>
+                        <span class="value">${data.children_count || 0} 人</span>
+                    </div>
+                `;
+                
+                content += `</div>`;
+                
+                tooltip.innerHTML = content;
+                tooltip.style.display = 'block';
+                
+                // 计算位置
+                const rect = this.getBoundingClientRect();
+                let left = rect.right + 15;
+                let top = rect.top;
+                
+                // 如果右侧空间不足，显示在左侧
+                if (left + 300 > window.innerWidth) {
+                    left = rect.left - 315;
+                }
+                
+                // 如果底部超出屏幕，向上调整
+                if (top + tooltip.offsetHeight > window.innerHeight) {
+                    top = window.innerHeight - tooltip.offsetHeight - 20;
+                }
+                
+                tooltip.style.left = Math.max(10, left) + 'px';
+                tooltip.style.top = Math.max(10, top) + 'px';
+            })
+            .on('mouseout', function() {
+                tooltip.style.display = 'none';
+            });
+        };
+    }
+
+    // 为节点添加悬停事件
+    function addHoverEvents() {
+        const tooltip = createHoverTooltip();
+        const nodes = d3.selectAll('.node');
+        
+        nodes.on('mouseover', function(event, d) {
+            const data = d.data;
+            
+            // 构建提示内容
+            let content = `
+                <div class="tooltip-header">
+                    <strong>${data.gender === 'female' ? '♀' : '♂'} ${data.name || '未知'}</strong>
+                    ${data.style_name ? `<span class="style-name">(${data.style_name})</span>` : ''}
+                </div>
+                <div class="tooltip-body">
+                    <div class="info-row">
+                        <span class="label">生卒年：</span>
+                        <span class="value">${data.birth_year || '?'}-${data.death_year || '?'}</span>
+                    </div>
+            `;
+            
+            // 配偶信息
+            if (data.spouses && data.spouses.length > 0) {
+                content += `<div class="info-row"><span class="label">配偶：</span><span class="value">`;
+                data.spouses.forEach((spouse, idx) => {
+                    content += spouse.name;
+                    if (spouse.marriage_date) {
+                        content += ` <small>(婚于${spouse.marriage_date})</small>`;
+                    }
+                    if (idx < data.spouses.length - 1) content += ', ';
+                });
+                content += `</span></div>`;
+            } else {
+                content += `<div class="info-row"><span class="label">配偶：</span><span class="value text-muted">无</span></div>`;
+            }
+            
+            // 子女信息
+            content += `
+                <div class="info-row">
+                    <span class="label">子女：</span>
+                    <span class="value">${data.children_count || 0} 人</span>
+                </div>
+            `;
+            
+            content += `</div>`;
+            
+            tooltip.innerHTML = content;
+            tooltip.style.display = 'block';
+            
+            // 计算位置
+            // 使用 event.pageX/Y 或者 getBoundingClientRect 都可以，这里参考原方案使用 rect
+            // 注意：d3 事件中的 this 指向当前 DOM 元素
+            const rect = this.getBoundingClientRect();
+            let left = rect.right + 15;
+            let top = rect.top;
+            
+            // 如果右侧空间不足，显示在左侧
+            if (left + 300 > window.innerWidth) {
+                left = rect.left - 315;
+            }
+            
+            // 如果底部超出屏幕，向上调整
+            if (top + tooltip.offsetHeight > window.innerHeight) {
+                top = window.innerHeight - tooltip.offsetHeight - 20;
+            }
+            
+            tooltip.style.left = Math.max(10, left) + 'px';
+            tooltip.style.top = Math.max(10, top) + 'px';
+        })
+        .on('mouseout', function() {
+            tooltip.style.display = 'none';
+        });
+    }
+
+    // 加载族谱数据
+    async function loadTree(rootId) {
+        if (!rootId) {
+            document.getElementById('errorMessage').style.display = 'block';
+            document.getElementById('errorMessage').textContent = "请选择一个有效的根节点！";
+            return;
+        }
+        try {
+            // 直接加载全部成员，不区分性别
+            const response = await fetch(`/api/tree/${rootId}`);
+            const data = await response.json();
+            
+            if (response.status !== 200) {
+                throw new Error(data.error || `HTTP ${response.status}`);
+            }
+
+            if (!data || typeof data !== 'object') {
+                throw new Error("API 返回的数据格式无效");
+            }
+
+            // 隐藏错误信息
+            document.getElementById('errorMessage').style.display = 'none';
+            renderTree(data);
+        } catch (error) {
+            console.error("加载族谱失败:", error);
+            document.getElementById('errorMessage').style.display = 'block';
+            document.getElementById('errorMessage').textContent = `加载失败: ${error.message}`;
+        }
+    }
+
+    // 页面加载完成后处理
+    document.addEventListener('DOMContentLoaded', () => {
+        // 初始化提示框
+        createHoverTooltip();
+
+        // 如果有默认 root_id 且下拉框存在，则自动加载
+        const selectEl = document.getElementById('rootSelect');
+        if (currentRootId > 0 && selectEl) {
+            selectEl.value = currentRootId;
+            loadTree(currentRootId);
+        }
+
+        // 绑定按钮点击事件
+        const loadBtn = document.getElementById('loadTreeBtn');
+        if (loadBtn) {
+            loadBtn.addEventListener('click', () => {
+                const selectedId = parseInt(document.getElementById('rootSelect').value);
+                loadTree(selectedId);
+            });
+        }
+
+            });
+    
+    // 创建悬停提示框功能
+    function createHoverTooltip() {
+        const tooltip = document.createElement('div');
+        tooltip.id = 'tree-tooltip';
+        tooltip.className = 'tree-tooltip';
+        tooltip.style.display = 'none';
+        document.body.appendChild(tooltip);
+        
+        // 为所有节点添加悬停事件（在树渲染后调用）
+        window.addTreeHoverEvents = function() {
+            const nodes = d3.selectAll('.node');
+            
+            nodes.on('mouseover', function(event, d) {
+                const data = d.data;
+                
+                // 构建提示内容
+                let content = `
+                    <div class="tooltip-header">
+                        <strong>${data.gender === 'female' ? '♀' : '♂'} ${data.name}</strong>
+                        ${data.style_name ? `<span class="style-name">(${data.style_name})</span>` : ''}
+                    </div>
+                    <div class="tooltip-body">
+                        <div class="info-row">
+                            <span class="label">生卒年：</span>
+                            <span class="value">${data.birth_year}-${data.death_year}</span>
+                        </div>
+                `;
+                
+                // 配偶信息
+                if (data.spouses && data.spouses.length > 0) {
+                    content += `<div class="info-row"><span class="label">配偶：</span><span class="value">`;
+                    data.spouses.forEach((spouse, idx) => {
+                        content += spouse.name;
+                        if (spouse.marriage_date) {
+                            content += ` <small>(婚于${spouse.marriage_date})</small>`;
+                        }
+                        if (idx < data.spouses.length - 1) content += ', ';
+                    });
+                    content += `</span></div>`;
+                } else {
+                    content += `<div class="info-row"><span class="label">配偶：</span><span class="value text-muted">无</span></div>`;
+                }
+                
+                // 子女信息
+                content += `
+                    <div class="info-row">
+                        <span class="label">子女：</span>
+                        <span class="value">${data.children_count || 0} 人</span>
+                    </div>
+                `;
+                
+                content += `</div>`;
+                
+                tooltip.innerHTML = content;
+                tooltip.style.display = 'block';
+                
+                // 计算位置
+                const rect = this.getBoundingClientRect();
+                let left = rect.right + 15;
+                let top = rect.top;
+                
+                // 如果右侧空间不足，显示在左侧
+                if (left + 300 > window.innerWidth) {
+                    left = rect.left - 315;
+                }
+                
+                // 如果底部超出屏幕，向上调整
+                if (top + tooltip.offsetHeight > window.innerHeight) {
+                    top = window.innerHeight - tooltip.offsetHeight - 20;
+                }
+                
+                tooltip.style.left = Math.max(10, left) + 'px';
+                tooltip.style.top = Math.max(10, top) + 'px';
+            })
+            .on('mouseout', function() {
+                tooltip.style.display = 'none';
+            });
+        };
+    }
+</script>
+<style>
+    .link { 
+        fill: none; 
+        stroke: #ccc; 
+        stroke-width: 2px;
+    }
+    
+    .node circle { 
+        stroke-width: 2.5px;
+        transition: all 0.3s ease;
+        cursor: pointer;
+    }
+    
+    .node circle:hover {
+        r: 15;
+        filter: drop-shadow(0 4px 8px rgba(0,0,0,0.2));
+    }
+    
+    .node text { 
+        font-size: 13px;
+        pointer-events: none;
+    }
+    
+    /* 添加节点悬停效果 */
+    .node {
+        cursor: pointer;
+    }
+    
+    .node:hover circle {
+        stroke-width: 4px;
+    }
+
+    /* 悬停提示框样式 */
+    .tree-tooltip {
+        position: fixed;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+        padding: 1rem;
+        z-index: 9999;
+        max-width: 300px;
+        min-width: 250px;
+        border-left: 4px solid #667eea;
+        font-family: "Microsoft YaHei", sans-serif;
+    }
+    
+    .tooltip-header {
+        font-size: 1rem;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.75rem;
+        padding-bottom: 0.5rem;
+        border-bottom: 2px solid #f0f0f0;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    
+    .tooltip-header .style-name {
+        font-size: 0.85rem;
+        font-weight: normal;
+        color: #888;
+        font-style: italic;
+    }
+    
+    .tooltip-body {
+        font-size: 0.9rem;
+    }
+    
+    .info-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+        line-height: 1.4;
+    }
+    
+    .info-row:last-child {
+        margin-bottom: 0;
+    }
+    
+    .info-row .label {
+        color: #666;
+        font-weight: 500;
+        min-width: 70px;
+    }
+    
+    .info-row .value {
+        color: #333;
+        text-align: right;
+        flex: 1;
+    }
+    
+    .info-row .value.text-muted {
+        color: #999;
+    }
+    
+    .info-row small {
+        color: #888;
+        font-size: 0.8em;
+    }
+</style>
+{% endblock %}
